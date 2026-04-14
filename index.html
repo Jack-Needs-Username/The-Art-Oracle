@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-zinc-950 text-stone-200">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Art Oracle</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Playfair Display"', 'serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        oracle: {
+                            accent: '#c8a97e', // Subtle gold
+                            dark: '#0f0f11',
+                            muted: '#8a8a8f'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Fade and scale animations */
+        .fade-in {
+            animation: fadeIn 0.8s ease-out forwards;
+            opacity: 0;
+        }
+
+        .fade-in-slow {
+            animation: fadeIn 1.5s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .img-wrapper {
+            overflow: hidden;
+            border-radius: 4px;
+            background: #1a1a1a;
+            position: relative;
+        }
+
+        .img-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94), filter 0.6s;
+            filter: grayscale(20%) brightness(0.9);
+        }
+
+        .artwork-card:hover .img-wrapper img {
+            transform: scale(1.05);
+            filter: grayscale(0%) brightness(1);
+        }
+
+        /* Glassmorphism for the detail view overlay */
+        .glass-panel {
+            background: rgba(15, 15, 17, 0.8);
+            backdrop-filter: blur(12px);
+            border-left: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f0f11; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body class="font-sans min-h-screen overflow-x-hidden antialiased">
+
+    <!-- View 1: Landing Page -->
+    <main id="landingView" class="h-screen w-full flex flex-col items-center justify-center px-6 relative z-10">
+        <div class="max-w-2xl text-center fade-in-slow">
+            <h1 class="font-serif text-5xl md:text-7xl font-bold mb-10 tracking-tight text-white drop-shadow-lg">
+                Explore what fascinates you.
+            </h1>
+            
+            <form id="oracleForm" class="flex flex-col md:flex-row items-center justify-center gap-4 w-full">
+                <input 
+                    type="text" 
+                    id="searchQuery" 
+                    placeholder="Type a word that haunts you..." 
+                    required
+                    class="w-full md:w-96 px-6 py-4 bg-zinc-900 border border-zinc-800 text-stone-200 focus:outline-none focus:border-oracle-accent focus:ring-1 focus:ring-oracle-accent transition-all font-serif text-lg tracking-wide placeholder:text-zinc-600 rounded-sm shadow-inner"
+                >
+                <button 
+                    type="submit"
+                    id="searchBtn"
+                    class="px-8 py-4 bg-stone-200 text-zinc-950 font-medium tracking-widest uppercase text-sm hover:bg-oracle-accent hover:text-white transition-colors border border-transparent rounded-sm whitespace-nowrap w-full md:w-auto"
+                >
+                    Consult the Oracle
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <!-- View 2: Loading State -->
+    <div id="loadingView" class="hidden fixed inset-0 z-20 bg-zinc-950 flex flex-col items-center justify-center">
+        <div class="w-16 h-16 border-4 border-zinc-800 border-t-oracle-accent rounded-full animate-spin mb-6"></div>
+        <p class="font-serif text-xl italic text-oracle-muted animate-pulse">The Oracle is consulting the archives...</p>
+    </div>
+
+    <!-- View 3: Gallery Selection -->
+    <div id="galleryView" class="hidden min-h-screen w-full flex flex-col pt-12 pb-24 px-6 md:px-12 relative z-10 max-w-7xl mx-auto">
+        <header class="flex justify-between items-end mb-16 border-b border-zinc-800 pb-6">
+            <div>
+                <h2 class="font-serif text-3xl md:text-4xl text-white mb-2" id="resultsTitle">Visions</h2>
+                <p class="text-zinc-500 font-light text-sm">Select an image to reveal its resonance.</p>
+            </div>
+            <button onclick="resetApp()" class="text-sm uppercase tracking-widest text-oracle-muted hover:text-white transition-colors pb-1">
+                Start Over
+            </button>
+        </header>
+
+        <div id="gridContainer" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
+            <!-- Artwork cards appended here via JS -->
+        </div>
+    </div>
+
+    <!-- View 4: Personality Detail Reveal -->
+    <div id="detailView" class="hidden fixed inset-0 z-50 bg-zinc-950 overflow-y-auto overflow-x-hidden flex flex-col lg:flex-row">
+        
+        <!-- Left: Image Fullscreen -->
+        <div class="lg:w-3/5 min-h-[50vh] lg:h-screen p-6 md:p-12 flex items-center justify-center bg-black relative">
+            <button onclick="closeDetail()" class="absolute top-6 left-6 md:top-10 md:left-10 text-white hover:text-oracle-accent z-10 transition-colors uppercase tracking-widest text-xs font-bold bg-black/50 px-4 py-2 rounded">
+                &larr; Back to Visions
+            </button>
+            <img id="detailImg" src="" alt="" class="max-h-full max-w-full object-contain shadow-2xl shadow-black">
+        </div>
+
+        <!-- Right: The Soul Reading -->
+        <div class="lg:w-2/5 min-h-[50vh] lg:h-screen glass-panel p-8 md:p-16 flex flex-col justify-center">
+            
+            <div class="fade-in" style="animation-delay: 0.2s;">
+                <h4 class="text-oracle-accent uppercase tracking-widest text-xs font-bold mb-4">The Soul Reading</h4>
+                
+                <h2 id="detailTitle" class="font-serif text-3xl md:text-4xl text-white font-bold leading-tight mb-2">Title</h2>
+                <h3 id="detailArtist" class="font-serif italic text-lg text-oracle-muted mb-8 pb-8 border-b border-zinc-800">Artist Name</h3>
+
+                <div class="space-y-6 text-stone-300 font-light leading-relaxed text-lg" id="readingContainer">
+                    <!-- Readings generated here based on meta -->
+                </div>
+
+                <div class="mt-12 text-sm text-zinc-600 font-medium">
+                    <p id="detailMeta" class="uppercase tracking-wide">Medium | Year | Source</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // DOM Elements
+        const landingView = document.getElementById('landingView');
+        const loadingView = document.getElementById('loadingView');
+        const galleryView = document.getElementById('galleryView');
+        const detailView = document.getElementById('detailView');
+        const oracleForm = document.getElementById('oracleForm');
+        const searchQuery = document.getElementById('searchQuery');
+        const gridContainer = document.getElementById('gridContainer');
+        const resultsTitle = document.getElementById('resultsTitle');
+
+        let currentArtworks = [];
+
+        // --- Core Events ---
+        oracleForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const query = searchQuery.value.trim();
+            if (!query) return;
+
+            // Transition state
+            landingView.classList.add('hidden');
+            loadingView.classList.remove('hidden');
+
+            try {
+                await performConsultation(query);
+            } catch (err) {
+                console.error('Oracle failed:', err);
+                alert("The Oracle's vision is clouded. Try again later.");
+                resetApp();
+            }
+        });
+
+        function resetApp() {
+            detailView.classList.add('hidden');
+            galleryView.classList.add('hidden');
+            loadingView.classList.add('hidden');
+            
+            searchQuery.value = '';
+            gridContainer.innerHTML = '';
+            
+            landingView.classList.remove('hidden');
+        }
+
+        function closeDetail() {
+            detailView.classList.add('hidden');
+            galleryView.classList.remove('hidden');
+            document.body.style.overflow = ''; // restore scrolling
+        }
+
+        // --- Fetching Logic ---
+        async function performConsultation(query) {
+            resultsTitle.innerHTML = `Visions of <span class="italic text-oracle-accent">"${query}"</span>`;
+            
+            // Fetch both APIs concurrently
+            const [aicData, metData] = await Promise.allSettled([
+                fetchAIC(query),
+                fetchMet(query)
+            ]);
+
+            let combinedResults = [];
+            
+            if (aicData.status === 'fulfilled') {
+                combinedResults = combinedResults.concat(aicData.value);
+            }
+            if (metData.status === 'fulfilled') {
+                combinedResults = combinedResults.concat(metData.value);
+            }
+
+            // Shuffle results for a mixed grid
+            combinedResults = combinedResults.sort(() => Math.random() - 0.5);
+
+            loadingView.classList.add('hidden');
+            galleryView.classList.remove('hidden');
+
+            renderGrid(combinedResults);
+        }
+
+        async function fetchAIC(query) {
+            // Asking for date_end to easily check if pre-1800 or post-1950
+            const url = `https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(query)}&fields=id,title,image_id,artist_title,date_display,date_end,medium_display&limit=10`;
+            const res = await fetch(url);
+            const json = await res.json();
+            
+            const results = [];
+            for (const item of json.data) {
+                if (item.image_id) {
+                    results.push({
+                        id: `aic_${item.id}`,
+                        source: 'Art Institute of Chicago',
+                        title: item.title,
+                        artist: item.artist_title || 'Unknown Creator',
+                        dateDisplay: item.date_display,
+                        year: item.date_end || extractYear(item.date_display), 
+                        medium: item.medium_display || '',
+                        imageUrl: `https://www.artic.edu/iiif/2/${item.image_id}/full/843,/0/default.jpg`
+                    });
+                }
+            }
+            return results;
+        }
+
+        async function fetchMet(query) {
+            const searchUrl = `https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q=${encodeURIComponent(query)}`;
+            const searchRes = await fetch(searchUrl);
+            const searchJson = await searchRes.json();
+            
+            if (!searchJson.objectIDs || searchJson.objectIDs.length === 0) return [];
+
+            // Take up to 5 IDs
+            const idsToFetch = searchJson.objectIDs.slice(0, 5);
+            const detailPromises = idsToFetch.map(id => 
+                fetch(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`).then(r => r.json())
+            );
+
+            const objects = await Promise.all(detailPromises);
+            
+            const results = [];
+            for (const obj of objects) {
+                // Must have Primary Image
+                if (obj.primaryImage || obj.primaryImageSmall) {
+                    results.push({
+                        id: `met_${obj.objectID}`,
+                        source: 'The Metropolitan Museum of Art',
+                        title: obj.title,
+                        artist: obj.artistDisplayName || 'Unknown Creator',
+                        dateDisplay: obj.objectDate,
+                        year: obj.objectEndDate || extractYear(obj.objectDate),
+                        medium: obj.medium || '',
+                        imageUrl: obj.primaryImage || obj.primaryImageSmall
+                    });
+                }
+            }
+            return results;
+        }
+
+        function extractYear(dateStr) {
+            if (!dateStr) return null;
+            // Extremely basic year extraction: look for 4 continuous digits
+            const match = dateStr.toString().match(/\b\d{4}\b/);
+            return match ? parseInt(match[0], 10) : null;
+        }
+
+        // --- Rendering Logic ---
+        function renderGrid(artworks) {
+            gridContainer.innerHTML = '';
+            currentArtworks = artworks;
+
+            if (artworks.length === 0) {
+                gridContainer.innerHTML = `
+                    <div class="col-span-full py-20 text-center">
+                        <p class="font-serif text-2xl text-zinc-500 italic">The Oracle sees nothing. Try another word.</p>
+                    </div>`;
+                return;
+            }
+
+            artworks.forEach((art, index) => {
+                const delay = index * 0.1;
+                
+                const card = document.createElement('article');
+                card.className = 'artwork-card cursor-pointer flex flex-col gap-3 group fade-in';
+                card.style.animationDelay = `${delay}s`;
+                
+                // Clicking opens detail
+                card.addEventListener('click', () => revealSoul(art));
+
+                card.innerHTML = `
+                    <div class="img-wrapper aspect-[3/4]">
+                        <img src="${art.imageUrl}" alt="${art.title}" loading="lazy">
+                    </div>
+                    <div>
+                        <h3 class="font-serif text-lg leading-snug group-hover:text-oracle-accent transition-colors font-bold">${art.title}</h3>
+                        <p class="text-xs text-zinc-500 mt-1 uppercase tracking-wider">${art.artist}</p>
+                    </div>
+                `;
+
+                gridContainer.appendChild(card);
+            });
+        }
+
+        function revealSoul(art) {
+            // Hide gallery, show Detail
+            galleryView.classList.add('hidden');
+            detailView.classList.remove('hidden');
+            detailView.scrollTo(0, 0); // scroll to top
+            document.body.style.overflow = 'hidden'; // prevent bg scroll
+
+            // Populate Info
+            document.getElementById('detailImg').src = art.imageUrl;
+            document.getElementById('detailTitle').textContent = art.title;
+            document.getElementById('detailArtist').textContent = art.artist;
+            
+            const metaStr = [art.medium, art.dateDisplay, art.source]
+                .filter(Boolean)
+                .join(' • ');
+            document.getElementById('detailMeta').textContent = metaStr;
+
+            // Generate "The Reading" based on logic
+            const readingParts = generateReading(art);
+            
+            const container = document.getElementById('readingContainer');
+            container.innerHTML = '';
+            
+            if (readingParts.length === 0) {
+                container.innerHTML = '<p>Your aura is mysterious and escapes simple definitions. You are an enigma to the Oracle.</p>';
+            } else {
+                readingParts.forEach(paragraph => {
+                    const p = document.createElement('p');
+                    p.innerHTML = paragraph; // Allow injecting spans maybe later
+                    container.appendChild(p);
+                });
+            }
+        }
+
+        function generateReading(art) {
+            const reading = [];
+            const medium = (art.medium || '').toLowerCase();
+            const year = parseInt(art.year, 10);
+
+            // Time Period Logic
+            if (!isNaN(year)) {
+                if (year < 1800) {
+                    reading.push("<span class='text-oracle-accent italic block mb-1'>Historical Echo:</span> Your spirit seeks the clarity of the old world.");
+                } else if (year > 1950) {
+                    reading.push("<span class='text-oracle-accent italic block mb-1'>Modernity:</span> You are a catalyst for change and disruption.");
+                }
+            }
+
+            // Material Logic
+            if (medium.includes('oil on canvas') || medium.includes('oil')) {
+                reading.push("<span class='text-oracle-accent italic block mb-1'>Medium Insight:</span> You appreciate depth and the slow layering of truth.");
+            } else if (
+                medium.includes('metal') || medium.includes('stone') || 
+                medium.includes('bronze') || medium.includes('marble') || 
+                medium.includes('iron') || medium.includes('steel')
+            ) {
+                reading.push("<span class='text-oracle-accent italic block mb-1'>Medium Insight:</span> You value permanence and the strength of the tangible.");
+            } else if (medium.includes('watercolor') || medium.includes('paper') || medium.includes('ink')) {
+                // Thought I'd add a bonus one just to make it more magical if the others miss
+                reading.push("<span class='text-oracle-accent italic block mb-1'>Medium Insight:</span> You understand fluidity, embracing mistakes and moving with the current.");
+            }
+
+            return reading;
+        }
+
+    </script>
+</body>
+</html>
